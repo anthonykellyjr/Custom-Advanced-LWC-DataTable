@@ -1,0 +1,138 @@
+<template>
+    <lightning-card title="Bulk Status Updater" icon-name="standard:case">
+
+        <!-- ===== Filter panel ===== -->
+        <div class="slds-grid slds-gutters slds-wrap slds-p-horizontal_medium">
+            <div class="slds-col slds-size_1-of-3 slds-p-bottom_small">
+                <lightning-input
+                    type="search"
+                    label="Search"
+                    placeholder="Name or subject..."
+                    value={filters.searchTerm}
+                    data-field="searchTerm"
+                    onchange={handleFilterChange}>
+                </lightning-input>
+            </div>
+
+            <div class="slds-col slds-size_1-of-3 slds-p-bottom_small">
+                <lightning-combobox
+                    label="Status"
+                    placeholder="Any"
+                    value={filters.status}
+                    options={statusOptions}
+                    data-field="status"
+                    onchange={handleFilterChange}>
+                </lightning-combobox>
+            </div>
+
+            <div class="slds-col slds-size_1-of-3 slds-p-bottom_small">
+                <lightning-combobox
+                    label="Priority"
+                    placeholder="Any"
+                    value={filters.priority}
+                    options={priorityOptions}
+                    data-field="priority"
+                    onchange={handleFilterChange}>
+                </lightning-combobox>
+            </div>
+
+            <div class="slds-col slds-size_1-of-3 slds-p-bottom_small">
+                <lightning-input
+                    type="date"
+                    label="Created after"
+                    value={filters.createdAfter}
+                    data-field="createdAfter"
+                    onchange={handleFilterChange}>
+                </lightning-input>
+            </div>
+
+            <div class="slds-col slds-size_1-of-3 slds-p-bottom_small">
+                <lightning-input
+                    type="date"
+                    label="Created before"
+                    value={filters.createdBefore}
+                    data-field="createdBefore"
+                    onchange={handleFilterChange}>
+                </lightning-input>
+            </div>
+
+            <div class="slds-col slds-size_1-of-3 slds-align-bottom slds-p-bottom_small">
+                <lightning-button
+                    label="Search"
+                    variant="brand"
+                    icon-name="utility:search"
+                    onclick={handleSearch}
+                    class="slds-m-right_x-small">
+                </lightning-button>
+                <lightning-button
+                    label="Clear"
+                    onclick={handleClear}>
+                </lightning-button>
+            </div>
+        </div>
+
+        <!-- ===== Bulk action bar (shown only when rows are selected) ===== -->
+        <template if:true={hasSelection}>
+            <div class="slds-box slds-box_xx-small slds-m-horizontal_medium slds-m-bottom_small slds-grid slds-grid_vertical-align-center slds-theme_shade">
+                <span class="slds-p-horizontal_small slds-text-body_small">
+                    {selectedCount} selected
+                </span>
+                <div class="slds-grid slds-grid_vertical-align-center">
+                    <lightning-combobox
+                        variant="label-hidden"
+                        placeholder="Set status to..."
+                        value={pendingStatus}
+                        options={statusOptions}
+                        onchange={handlePendingStatusChange}
+                        class="bulk-status-combobox">
+                    </lightning-combobox>
+                    <lightning-button
+                        label="Apply"
+                        variant="brand"
+                        disabled={applyDisabled}
+                        onclick={handleApply}
+                        class="slds-m-left_x-small">
+                    </lightning-button>
+                </div>
+            </div>
+        </template>
+
+        <!-- ===== Results table ===== -->
+        <div class="slds-p-horizontal_medium table-wrapper">
+            <template if:true={isLoading}>
+                <div class="slds-is-relative slds-p-vertical_large">
+                    <lightning-spinner
+                        alternative-text="Loading"
+                        size="medium">
+                    </lightning-spinner>
+                </div>
+            </template>
+
+            <template if:false={isLoading}>
+                <template if:true={hasRows}>
+                    <lightning-datatable
+                        key-field="Id"
+                        data={rows}
+                        columns={columns}
+                        selected-rows={selectedRowIds}
+                        onrowselection={handleRowSelection}
+                        column-widths-mode="auto"
+                        resize-column-disabled="false">
+                    </lightning-datatable>
+                    <p class="slds-text-body_small slds-text-color_weak slds-p-vertical_x-small">
+                        {rows.length} record(s)
+                    </p>
+                </template>
+
+                <template if:false={hasRows}>
+                    <div class="slds-illustration slds-illustration_small slds-p-around_medium slds-text-align_center">
+                        <p class="slds-text-body_regular slds-text-color_weak">
+                            No records. Adjust your filters and search.
+                        </p>
+                    </div>
+                </template>
+            </template>
+        </div>
+
+    </lightning-card>
+</template>
