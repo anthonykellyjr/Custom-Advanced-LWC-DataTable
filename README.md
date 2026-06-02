@@ -1,4 +1,4 @@
-# Bulk Status Updater (Salesforce LWC)
+# Bulk Record Updater (Salesforce LWC)
 
 A Lightning Web Component for searching, filtering, and bulk-updating the status
 of records in Salesforce. Users run a multi-parameter search, select any subset
@@ -30,10 +30,10 @@ guard (empty selection, blank status, invalid value).
 ## Architecture
 
 ```
-bulkStatusUpdater (LWC)
+bulkRecordUpdater (LWC)
    │  imperative Apex calls
    ▼
-BulkStatusUpdaterController (Apex, with sharing)
+BulkRecordUpdaterController (Apex, with sharing)
    ├── searchTickets(filters)   → parameterized SOQL, bind vars, MAX_ROWS cap
    ├── applyStatus(ids, status) → validate → bulk Database.update(partial)
    ├── getStatusValues()        → picklist for the bulk-action dropdown
@@ -72,11 +72,11 @@ sf org login web --alias devorg
 sf project deploy start --source-dir force-app --target-org devorg
 
 # run the tests
-sf apex run test --class-names BulkStatusUpdaterControllerTest \\
+sf apex run test --class-names BulkRecordUpdaterControllerTest \\
   --result-format human --target-org devorg
 ```
 
-Then add the **Bulk Status Updater** component to any App, Home, or Record page
+Then add the **Bulk Record Updater** component to any App, Home, or Record page
 via the Lightning App Builder.
 
 ## Notes

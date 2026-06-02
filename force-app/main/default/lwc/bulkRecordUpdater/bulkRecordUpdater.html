@@ -1,5 +1,5 @@
 <template>
-    <lightning-card title="Bulk Status Updater" icon-name="standard:case">
+    <lightning-card title="Bulk Record Updater" icon-name="standard:case">
 
         <!-- ===== Filter panel ===== -->
         <div class="slds-grid slds-gutters slds-wrap slds-p-horizontal_medium">
@@ -84,7 +84,7 @@
                         value={pendingStatus}
                         options={statusOptions}
                         onchange={handlePendingStatusChange}
-                        class="bulk-status-combobox">
+                        class="bulk-update-combobox">
                     </lightning-combobox>
                     <lightning-button
                         label="Apply"

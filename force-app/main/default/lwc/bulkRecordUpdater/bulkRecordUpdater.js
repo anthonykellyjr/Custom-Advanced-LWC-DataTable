@@ -1,9 +1,9 @@
 import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import searchTickets from '@salesforce/apex/BulkStatusUpdaterController.searchTickets';
-import applyStatus from '@salesforce/apex/BulkStatusUpdaterController.applyStatus';
-import getStatusValues from '@salesforce/apex/BulkStatusUpdaterController.getStatusValues';
-import getPriorityValues from '@salesforce/apex/BulkStatusUpdaterController.getPriorityValues';
+import searchTickets from '@salesforce/apex/BulkRecordUpdaterController.searchTickets';
+import applyStatus from '@salesforce/apex/BulkRecordUpdaterController.applyStatus';
+import getStatusValues from '@salesforce/apex/BulkRecordUpdaterController.getStatusValues';
+import getPriorityValues from '@salesforce/apex/BulkRecordUpdaterController.getPriorityValues';
 
 const COLUMNS = [
     { label: 'Ticket', fieldName: 'Name', type: 'text', sortable: true },
@@ -14,7 +14,7 @@ const COLUMNS = [
     { label: 'Created', fieldName: 'CreatedDate', type: 'date', sortable: true }
 ];
 
-export default class BulkStatusUpdater extends LightningElement {
+export default class BulkRecordUpdater extends LightningElement {
     columns = COLUMNS;
 
     @track filters = {

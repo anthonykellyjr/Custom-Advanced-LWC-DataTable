@@ -1,5 +1,5 @@
 /**
- * @description Server-side controller for the bulkStatusUpdater LWC.
+ * @description Server-side controller for the bulkRecordUpdater LWC.
  *
  * Exposes a parameterized search over Ticket__c records and a bulk status
  * update operation. Both methods are written to be governor-limit safe so the
@@ -10,7 +10,7 @@
  * the client — this keeps the query injection-safe while still supporting a
  * flexible multi-parameter search UI.
  */
-public with sharing class BulkStatusUpdaterController {
+public with sharing class BulkRecordUpdaterController {
 
     // Hard cap on rows returned to the UI. Keeps the datatable responsive and
     // keeps us well clear of heap/SOQL row limits even on large orgs.

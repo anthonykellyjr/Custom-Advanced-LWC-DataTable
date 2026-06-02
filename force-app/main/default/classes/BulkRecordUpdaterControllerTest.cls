@@ -1,12 +1,12 @@
 /**
- * @description Test coverage for BulkStatusUpdaterController.
+ * @description Test coverage for BulkRecordUpdaterController.
  *
  * Covers: empty/null filters, each individual filter, combined filters,
  * bulk update happy path, bulk volume (200 records), and the validation
  * guards (empty selection, blank status, invalid status value).
  */
 @isTest
-private class BulkStatusUpdaterControllerTest {
+private class BulkRecordUpdaterControllerTest {
 
     /**
      * @description Creates n Ticket__c records with a spread of values so the
@@ -31,7 +31,7 @@ private class BulkStatusUpdaterControllerTest {
 
         Test.startTest();
         List<Ticket__c> results =
-            BulkStatusUpdaterController.searchTickets(null);
+            BulkRecordUpdaterController.searchTickets(null);
         Test.stopTest();
 
         System.assertEquals(5, results.size(),
@@ -42,13 +42,13 @@ private class BulkStatusUpdaterControllerTest {
     static void searchByStatusFiltersCorrectly() {
         makeTickets(6); // 3 New, 3 In Progress
 
-        BulkStatusUpdaterController.SearchFilters f =
-            new BulkStatusUpdaterController.SearchFilters();
+        BulkRecordUpdaterController.SearchFilters f =
+            new BulkRecordUpdaterController.SearchFilters();
         f.status = 'New';
 
         Test.startTest();
         List<Ticket__c> results =
-            BulkStatusUpdaterController.searchTickets(f);
+            BulkRecordUpdaterController.searchTickets(f);
         Test.stopTest();
 
         System.assertEquals(3, results.size(),
@@ -62,13 +62,13 @@ private class BulkStatusUpdaterControllerTest {
     static void searchBySearchTermMatchesNameOrSubject() {
         makeTickets(6); // half "Login issue", half "Billing question"
 
-        BulkStatusUpdaterController.SearchFilters f =
-            new BulkStatusUpdaterController.SearchFilters();
+        BulkRecordUpdaterController.SearchFilters f =
+            new BulkRecordUpdaterController.SearchFilters();
         f.searchTerm = 'Billing';
 
         Test.startTest();
         List<Ticket__c> results =
-            BulkStatusUpdaterController.searchTickets(f);
+            BulkRecordUpdaterController.searchTickets(f);
         Test.stopTest();
 
         System.assert(!results.isEmpty(), 'Search term should match some rows.');
@@ -82,15 +82,15 @@ private class BulkStatusUpdaterControllerTest {
     static void searchByPriorityAndDateRange() {
         makeTickets(9);
 
-        BulkStatusUpdaterController.SearchFilters f =
-            new BulkStatusUpdaterController.SearchFilters();
+        BulkRecordUpdaterController.SearchFilters f =
+            new BulkRecordUpdaterController.SearchFilters();
         f.priority = 'High';
         f.createdAfter = Date.today().addDays(-1);
         f.createdBefore = Date.today().addDays(1);
 
         Test.startTest();
         List<Ticket__c> results =
-            BulkStatusUpdaterController.searchTickets(f);
+            BulkRecordUpdaterController.searchTickets(f);
         Test.stopTest();
 
         for (Ticket__c t : results) {
@@ -108,7 +108,7 @@ private class BulkStatusUpdaterControllerTest {
 
         Test.startTest();
         Integer updated =
-            BulkStatusUpdaterController.applyStatus(ids, 'Closed');
+            BulkRecordUpdaterController.applyStatus(ids, 'Closed');
         Test.stopTest();
 
         System.assertEquals(4, updated, 'All selected records should update.');
@@ -128,7 +128,7 @@ private class BulkStatusUpdaterControllerTest {
 
         Test.startTest();
         Integer updated =
-            BulkStatusUpdaterController.applyStatus(ids, 'Closed');
+            BulkRecordUpdaterController.applyStatus(ids, 'Closed');
         Test.stopTest();
 
         System.assertEquals(200, updated, 'Should bulk-update 200 records.');
@@ -139,7 +139,7 @@ private class BulkStatusUpdaterControllerTest {
         Boolean threw = false;
         Test.startTest();
         try {
-            BulkStatusUpdaterController.applyStatus(new List<Id>(), 'Closed');
+            BulkRecordUpdaterController.applyStatus(new List<Id>(), 'Closed');
         } catch (AuraHandledException e) {
             threw = true;
         }
@@ -153,7 +153,7 @@ private class BulkStatusUpdaterControllerTest {
         Boolean threw = false;
         Test.startTest();
         try {
-            BulkStatusUpdaterController.applyStatus(
+            BulkRecordUpdaterController.applyStatus(
                 new List<Id>{ tickets[0].Id }, '');
         } catch (AuraHandledException e) {
             threw = true;
@@ -168,7 +168,7 @@ private class BulkStatusUpdaterControllerTest {
         Boolean threw = false;
         Test.startTest();
         try {
-            BulkStatusUpdaterController.applyStatus(
+            BulkRecordUpdaterController.applyStatus(
                 new List<Id>{ tickets[0].Id }, 'NotARealStatus');
         } catch (AuraHandledException e) {
             threw = true;
@@ -180,8 +180,8 @@ private class BulkStatusUpdaterControllerTest {
     @isTest
     static void picklistHelpersReturnValues() {
         Test.startTest();
-        List<String> statuses = BulkStatusUpdaterController.getStatusValues();
-        List<String> priorities = BulkStatusUpdaterController.getPriorityValues();
+        List<String> statuses = BulkRecordUpdaterController.getStatusValues();
+        List<String> priorities = BulkRecordUpdaterController.getPriorityValues();
         Test.stopTest();
 
         System.assert(!statuses.isEmpty(), 'Status picklist should not be empty.');

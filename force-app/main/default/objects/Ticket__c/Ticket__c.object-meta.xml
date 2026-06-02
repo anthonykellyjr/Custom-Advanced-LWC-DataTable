@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <deploymentStatus>Deployed</deploymentStatus>
-    <description>Clean-room sample object for the bulkStatusUpdater demo. Stands in for any record type that needs searchable, filterable bulk status updates.</description>
+    <description>Clean-room sample object for the bulkRecordUpdater demo. Stands in for any record type that needs searchable, filterable bulk status updates.</description>
     <label>Ticket</label>
     <pluralLabel>Tickets</pluralLabel>
     <nameField>
