@@ -1,0 +1,16 @@
+{
+    "name": "bulk-record-updater",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Salesforce LWC + Apex: advanced datatable for searching and bulk-updating records.",
+    "scripts": {
+        "demo": "npm run org:create && npm run deploy && npm run permset && npm run seed && npm run open",
+        "org:create": "sf org create scratch --definition-file config/project-scratch-def.json --alias bru-demo --set-default --duration-days 7",
+        "deploy": "sf project deploy start --target-org bru-demo",
+        "permset": "sf org assign permset --name Bulk_Record_Updater_Demo --target-org bru-demo",
+        "seed": "sf apex run --file scripts/apex/seed.apex --target-org bru-demo",
+        "open": "sf org open --target-org bru-demo --path /lightning/n/Bulk_Record_Updater_Demo",
+        "test:apex": "sf apex run test --class-names BulkRecordUpdaterControllerTest --result-format human --target-org bru-demo --wait 10",
+        "clean": "sf org delete scratch --target-org bru-demo --no-prompt"
+    }
+}

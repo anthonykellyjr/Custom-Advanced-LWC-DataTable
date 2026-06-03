@@ -9,6 +9,31 @@ Originally a project I built for a client with a large number of custom objects,
 pattern applies to any object where agents or operators need to triage and
 update records in bulk rather than one at a time.
 
+## Try it in 60 seconds
+
+**Have the Salesforce CLI + a Dev Hub?** One command spins up a scratch org, deploys
+everything, seeds ~60 sample tickets, and opens the live component:
+
+```bash
+git clone https://github.com/anthonykellyjr/Custom-Advanced-LWC-DataTable.git
+cd Custom-Advanced-LWC-DataTable
+npm run demo          # or: ./scripts/setup.ps1   (Windows) / ./scripts/setup.sh (mac/Linux)
+```
+
+When you're done, tear the scratch org down with `npm run clean`.
+
+**No CLI?** Deploy straight to any Salesforce org (Developer Edition / sandbox), then
+assign the **Bulk Record Updater Demo** permission set and open the **Bulk Record
+Updater** app:
+
+<a href="https://githubsfdeploy.herokuapp.com/?owner=anthonykellyjr&repo=Custom-Advanced-LWC-DataTable&ref=main">
+  <img alt="Deploy to Salesforce" src="https://raw.githubusercontent.com/afawcett/githubsfdeploy/master/deploy.png">
+</a>
+
+> The button deploys metadata only — it does not run the seed script. After deploying,
+> open the Developer Console and run the contents of `scripts/apex/seed.apex` (Debug →
+> Open Execute Anonymous Window) to populate sample records.
+
 ## What it demonstrates
 
 - **Custom LWC over `lightning-datatable`** — multi-parameter search panel
@@ -60,24 +85,35 @@ bypassed, so the allowed values are re-checked in Apex before the write.
 clear of row/heap limits on large orgs; in a real deployment this would pair
 with pagination or a "refine your search" prompt.
 
-## Deploy
+## What's in the demo setup
 
-Requires a Salesforce org and the Salesforce CLI.
+The repo ships everything needed to stand the demo up automatically:
+
+| Path | Purpose |
+|---|---|
+| `config/project-scratch-def.json` | Scratch org definition (Developer edition) |
+| `scripts/apex/seed.apex` | Inserts ~60 varied `Ticket__c` records (idempotent, re-runnable) |
+| `scripts/setup.ps1` / `setup.sh` | One-command wrapper: create → deploy → permset → seed → open |
+| `package.json` | `npm run demo` (full flow) and `npm run clean` (delete scratch org) |
+| `flexipages/Bulk_Record_Updater_Demo` | App page that hosts the component |
+| `tabs` + `applications/Bulk_Record_Updater_Demo` | Tab + Lightning app so the org opens straight to it |
+| `permissionsets/Bulk_Record_Updater_Demo` | Object / field / Apex / tab access |
+
+## Manual deploy (existing org, no scratch)
 
 ```bash
-# authorize a dev org
 sf org login web --alias devorg
-
-# deploy the metadata
 sf project deploy start --source-dir force-app --target-org devorg
+sf org assign permset --name Bulk_Record_Updater_Demo --target-org devorg
+sf apex run --file scripts/apex/seed.apex --target-org devorg
 
 # run the tests
-sf apex run test --class-names BulkRecordUpdaterControllerTest \\
+sf apex run test --class-names BulkRecordUpdaterControllerTest \
   --result-format human --target-org devorg
 ```
 
-Then add the **Bulk Record Updater** component to any App, Home, or Record page
-via the Lightning App Builder.
+Then open the **Bulk Record Updater** app from the App Launcher, or drop the
+component onto any App, Home, or Record page via the Lightning App Builder.
 
 ## Notes
 

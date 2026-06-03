@@ -1,0 +1,13 @@
+{
+    "orgName": "Bulk Record Updater Demo",
+    "edition": "Developer",
+    "features": [],
+    "settings": {
+        "lightningExperienceSettings": {
+            "enableS1DesktopEnabled": true
+        },
+        "mobileSettings": {
+            "enableS1EncryptedStoragePref2": false
+        }
+    }
+}
