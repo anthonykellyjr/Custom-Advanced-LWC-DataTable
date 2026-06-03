@@ -22,8 +22,13 @@ git clone https://github.com/anthonykellyjr/Custom-Advanced-LWC-DataTable.git
 cd Custom-Advanced-LWC-DataTable
 npm run demo          # or: ./scripts/setup.ps1   (Windows) / ./scripts/setup.sh (mac/Linux)
 ```
-
-When you're done, tear the scratch org down with `npm run clean`.
+To spin up a demo and point it at a developer/scratch org:
+* Download this repo and cd to its directory (in my case: `cd C:\Users\antho\code\Custom-Advanced-LWC-DataTable`)
+* Deploy to desired org: `sf project deploy start --target-org mydev` (replace `mydev` with your org alias)
+* Push permset: `sf org assign permset --name Bulk_Record_Updater_Demo --target-org mydev`
+* Seed demo data: `sf apex run --file scripts/apex/seed.apex --target-org mydev`
+* Open the app with the Bulk Updater: `sf org open --target-org mydev --path /lightning/n/Bulk_Record_Updater_Demo`
+* When done, tear the scratch org down with `npm run clean`.
 
 **No CLI?** Deploy straight to any Salesforce org (Developer Edition / sandbox), then
 assign the **Bulk Record Updater Demo** permission set and open the **Bulk Record
