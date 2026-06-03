@@ -1,9 +1,9 @@
 import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import searchTickets from '@salesforce/apex/BulkRecordUpdaterController.searchTickets';
-import applyStatus from '@salesforce/apex/BulkRecordUpdaterController.applyStatus';
-import getStatusValues from '@salesforce/apex/BulkRecordUpdaterController.getStatusValues';
-import getPriorityValues from '@salesforce/apex/BulkRecordUpdaterController.getPriorityValues';
+import applyFieldUpdate from '@salesforce/apex/BulkRecordUpdaterController.applyFieldUpdate';
+import getEditableFields from '@salesforce/apex/BulkRecordUpdaterController.getEditableFields';
+import getFieldValues from '@salesforce/apex/BulkRecordUpdaterController.getFieldValues';
 
 const COLUMNS = [
     { label: 'Ticket', fieldName: 'Name', type: 'text', sortable: true },
@@ -28,9 +28,16 @@ export default class BulkRecordUpdater extends LightningElement {
     @track rows = [];
     @track selectedRowIds = [];
 
+    // Search-filter picklist options.
     statusOptions = [];
     priorityOptions = [];
-    pendingStatus = '';
+
+    // Bulk-action selectors: which field to update, and the value to apply.
+    fieldOptions = [];      // [{ label, value }] of bulk-editable fields
+    valueOptions = [];      // picklist values for the chosen field
+    selectedField = '';
+    pendingValue = '';
+
     isLoading = false;
 
     // ---- lifecycle ----
@@ -41,12 +48,15 @@ export default class BulkRecordUpdater extends LightningElement {
 
     async loadPicklists() {
         try {
-            const [statuses, priorities] = await Promise.all([
-                getStatusValues(),
-                getPriorityValues()
+            const [statuses, priorities, fields] = await Promise.all([
+                getFieldValues({ fieldApiName: 'Status__c' }),
+                getFieldValues({ fieldApiName: 'Priority__c' }),
+                getEditableFields()
             ]);
             this.statusOptions = statuses.map((v) => ({ label: v, value: v }));
             this.priorityOptions = priorities.map((v) => ({ label: v, value: v }));
+            // getEditableFields already returns { label, value } entries.
+            this.fieldOptions = fields;
         } catch (e) {
             this.toastError('Could not load picklist values', e);
         }
@@ -62,8 +72,15 @@ export default class BulkRecordUpdater extends LightningElement {
     get selectedCount() {
         return this.selectedRowIds.length;
     }
+    get valueDisabled() {
+        return !this.selectedField;
+    }
     get applyDisabled() {
-        return !this.pendingStatus || this.selectedRowIds.length === 0;
+        return (
+            !this.selectedField ||
+            !this.pendingValue ||
+            this.selectedRowIds.length === 0
+        );
     }
 
     // ---- filter handlers ----
@@ -115,26 +132,43 @@ export default class BulkRecordUpdater extends LightningElement {
         this.selectedRowIds = event.detail.selectedRows.map((r) => r.Id);
     }
 
-    handlePendingStatusChange(event) {
-        this.pendingStatus = event.detail.value;
+    async handleFieldChange(event) {
+        this.selectedField = event.detail.value;
+        this.pendingValue = '';
+        this.valueOptions = [];
+        if (!this.selectedField) {
+            return;
+        }
+        try {
+            const values = await getFieldValues({ fieldApiName: this.selectedField });
+            this.valueOptions = values.map((v) => ({ label: v, value: v }));
+        } catch (e) {
+            this.toastError('Could not load values for that field', e);
+        }
+    }
+
+    handleValueChange(event) {
+        this.pendingValue = event.detail.value;
     }
 
     async handleApply() {
         this.isLoading = true;
         try {
-            const count = await applyStatus({
-                ticketIds: this.selectedRowIds,
-                newStatus: this.pendingStatus
+            const count = await applyFieldUpdate({
+                recordIds: this.selectedRowIds,
+                fieldApiName: this.selectedField,
+                value: this.pendingValue
             });
+            const fieldLabel = this.fieldLabelFor(this.selectedField);
             this.dispatchEvent(
                 new ShowToastEvent({
                     title: 'Success',
-                    message: `${count} record(s) updated to "${this.pendingStatus}".`,
+                    message: `${count} record(s) updated — ${fieldLabel} set to "${this.pendingValue}".`,
                     variant: 'success'
                 })
             );
             this.selectedRowIds = [];
-            this.pendingStatus = '';
+            this.pendingValue = '';
             await this.runSearch();
         } catch (e) {
             this.toastError('Bulk update failed', e);
@@ -144,6 +178,11 @@ export default class BulkRecordUpdater extends LightningElement {
     }
 
     // ---- util ----
+    fieldLabelFor(apiName) {
+        const match = this.fieldOptions.find((f) => f.value === apiName);
+        return match ? match.label : apiName;
+    }
+
     toastError(title, error) {
         const message =
             error && error.body && error.body.message

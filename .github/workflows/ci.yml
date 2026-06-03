@@ -1,0 +1,64 @@
+name: CI
+
+# Spins up a fresh scratch org, deploys the source, and runs the Apex tests on
+# every push / PR to main. Requires a Dev Hub: store its SFDX auth URL in a repo
+# secret named DEVHUB_SFDX_URL (see the README "Continuous integration" section).
+# If the secret is absent (e.g. on a fork), the org steps are skipped rather than
+# failing the build.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  scratch-org-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Salesforce CLI
+        run: |
+          npm install --global @salesforce/cli
+          sf version
+
+      - name: Authenticate Dev Hub
+        env:
+          DEVHUB_SFDX_URL: ${{ secrets.DEVHUB_SFDX_URL }}
+        run: |
+          if [ -z "$DEVHUB_SFDX_URL" ]; then
+            echo "::warning::DEVHUB_SFDX_URL secret not set — skipping scratch-org tests."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          printf '%s' "$DEVHUB_SFDX_URL" > ./DEVHUB_AUTH.txt
+          sf org login sfdx-url --sfdx-url-file ./DEVHUB_AUTH.txt --alias devhub --set-default-dev-hub
+          rm -f ./DEVHUB_AUTH.txt
+
+      - name: Create scratch org
+        if: env.SKIP != 'true'
+        run: sf org create scratch --definition-file config/project-scratch-def.json --alias ci --set-default --duration-days 1
+
+      - name: Deploy source
+        if: env.SKIP != 'true'
+        run: sf project deploy start --target-org ci
+
+      - name: Assign permission set
+        if: env.SKIP != 'true'
+        run: sf org assign permset --name Bulk_Record_Updater_Demo --target-org ci
+
+      - name: Run Apex tests
+        if: env.SKIP != 'true'
+        run: sf apex run test --target-org ci --test-level RunLocalTests --code-coverage --result-format human --wait 20
+
+      - name: Delete scratch org
+        if: always() && env.SKIP != 'true'
+        run: sf org delete scratch --target-org ci --no-prompt

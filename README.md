@@ -1,9 +1,12 @@
 # Bulk Record Updater (Salesforce LWC)
 
-A Lightning Web Component for searching, filtering, and bulk-updating the status
-of records in Salesforce. Users run a multi-parameter search, select any subset
-of the results, and apply a new status value to the whole selection in one
-action.
+[![CI](https://github.com/anthonykellyjr/Custom-Advanced-LWC-DataTable/actions/workflows/ci.yml/badge.svg)](https://github.com/anthonykellyjr/Custom-Advanced-LWC-DataTable/actions/workflows/ci.yml)
+
+A Lightning Web Component for searching, filtering, and bulk-updating records in
+Salesforce. Users run a multi-parameter search, select any subset of the results,
+pick **which field** to change, and apply a new value to the whole selection in one
+action. The update target is chosen at runtime, so the same component bulk-edits any
+updateable picklist field (Status, Priority, …) — not just one hardcoded field.
 
 Originally a project I built for a client with a large number of custom objects, MDT settings, and massive record numbers of each to be updated (hence serialized batchable Apex to track / persist progress in chunks, this is a self-contained sample built on a generic `Ticket__c` object. The
 pattern applies to any object where agents or operators need to triage and
@@ -46,11 +49,17 @@ variable instead of concatenating user input into the query string.
 - **Governor-limit-safe bulk DML** — a single `Database.update` over the whole
 selection with partial-success handling, plus a 200-record bulk test to prove
 it holds up.
-- **Server-side validation** — the target status is validated against the
-field's live picklist before any write, so an invalid value can't be persisted
-even if the client is bypassed.
-- **Test coverage** — filter permutations, bulk volume, and each validation
-guard (empty selection, blank status, invalid value).
+- **Generic, metadata-driven bulk update** — the controller discovers the
+object's updateable picklist fields at runtime (`getEditableFields`) and applies
+the change dynamically (`applyFieldUpdate`), so it isn't wired to any single
+field. Add a picklist field to the object and it becomes bulk-editable with zero
+Apex changes.
+- **Server-side validation** — the target field is checked for updateability and
+(for picklists) the value is validated against the field's live picklist before
+any write, so a bad value can't be persisted even if the client is bypassed.
+- **Test coverage** — filter permutations, bulk volume, generic updates across
+*two different* fields, and each validation guard (empty selection, blank/unknown
+field, blank/invalid value).
 
 ## Architecture
 
@@ -59,10 +68,10 @@ bulkRecordUpdater (LWC)
    │  imperative Apex calls
    ▼
 BulkRecordUpdaterController (Apex, with sharing)
-   ├── searchTickets(filters)   → parameterized SOQL, bind vars, MAX_ROWS cap
-   ├── applyStatus(ids, status) → validate → bulk Database.update(partial)
-   ├── getStatusValues()        → picklist for the bulk-action dropdown
-   └── getPriorityValues()      → picklist for the priority filter
+   ├── searchTickets(filters)                → parameterized SOQL, bind vars, MAX_ROWS cap
+   ├── applyFieldUpdate(ids, field, value)   → validate field + value → bulk Database.update(partial)
+   ├── getEditableFields()                   → updateable picklist fields for the bulk-action selector
+   └── getFieldValues(fieldApiName)          → active picklist values for any field
    ▼
 Ticket__c (custom object: Subject__c, Status__c, Priority__c, Assigned_To__c)
 ```
@@ -79,8 +88,13 @@ without the injection surface.
 - **Partial-success bulk update.** `Database.update(records, false)` means one
 bad row doesn't fail the whole batch; the method reports how many succeeded and
 only throws if nothing did.
-- **Validate against the picklist server-side.** Client dropdowns can be
-bypassed, so the allowed values are re-checked in Apex before the write.
+- **Runtime field target, not a hardcoded field.** The field to update is passed
+in and applied with dynamic `SObject.put()`, so one method covers every field
+instead of one method per field. The set of editable fields is discovered from
+the schema rather than enumerated in code.
+- **Validate the field and value server-side.** Client dropdowns can be bypassed,
+so the field's updateability and (for picklists) the value are re-checked in Apex
+before the write.
 - **Row cap (`MAX_ROWS`).** Keeps the datatable responsive and the query well
 clear of row/heap limits on large orgs; in a real deployment this would pair
 with pagination or a "refine your search" prompt.
@@ -114,6 +128,30 @@ sf apex run test --class-names BulkRecordUpdaterControllerTest \
 
 Then open the **Bulk Record Updater** app from the App Launcher, or drop the
 component onto any App, Home, or Record page via the Lightning App Builder.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push / PR to `main`: it spins up a fresh
+scratch org, deploys the source, assigns the permission set, and runs the Apex
+tests (`RunLocalTests`, with code coverage), then deletes the scratch org.
+
+It needs one repo secret so it can reach a Dev Hub:
+
+```bash
+# 1. Authorize your Dev Hub locally (once)
+sf org login web --set-default-dev-hub --alias devhub
+
+# 2. Print its reusable auth URL
+sf org display --target-org devhub --verbose --json
+#    → copy the value of "sfdxAuthUrl" (starts with force://...)
+
+# 3. In GitHub: Settings → Secrets and variables → Actions → New repository secret
+#    Name:  DEVHUB_SFDX_URL
+#    Value: <the force://... URL>
+```
+
+If the secret is absent (e.g. on a fork), the org steps are skipped so the build
+still passes. Treat that auth URL like a password — it grants access to your Dev Hub.
 
 ## Notes
 

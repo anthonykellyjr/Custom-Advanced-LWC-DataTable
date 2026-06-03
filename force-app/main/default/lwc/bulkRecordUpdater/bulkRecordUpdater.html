@@ -80,10 +80,19 @@
                 <div class="slds-grid slds-grid_vertical-align-center">
                     <lightning-combobox
                         variant="label-hidden"
-                        placeholder="Set status to..."
-                        value={pendingStatus}
-                        options={statusOptions}
-                        onchange={handlePendingStatusChange}
+                        placeholder="Field to update..."
+                        value={selectedField}
+                        options={fieldOptions}
+                        onchange={handleFieldChange}
+                        class="bulk-update-combobox slds-m-right_x-small">
+                    </lightning-combobox>
+                    <lightning-combobox
+                        variant="label-hidden"
+                        placeholder="New value..."
+                        value={pendingValue}
+                        options={valueOptions}
+                        disabled={valueDisabled}
+                        onchange={handleValueChange}
                         class="bulk-update-combobox">
                     </lightning-combobox>
                     <lightning-button

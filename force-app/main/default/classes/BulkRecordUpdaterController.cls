@@ -1,9 +1,11 @@
 /**
  * @description Server-side controller for the bulkRecordUpdater LWC.
  *
- * Exposes a parameterized search over Ticket__c records and a bulk status
- * update operation. Both methods are written to be governor-limit safe so the
- * component behaves predictably on large result sets.
+ * Exposes a parameterized search over Ticket__c records and a generic bulk
+ * field-update operation. The update target field is supplied at runtime, so
+ * the same component can bulk-edit any updateable picklist field on the object
+ * (Status, Priority, ...) rather than being hardwired to a single field. Both
+ * paths are written to be governor-limit safe on large result sets.
  *
  * The search method intentionally builds a parameterized SOQL string from a
  * small, whitelisted set of filter inputs rather than accepting raw SOQL from
@@ -11,6 +13,10 @@
  * flexible multi-parameter search UI.
  */
 public with sharing class BulkRecordUpdaterController {
+
+    // The object this component operates on. Centralized so the dynamic
+    // describe/update logic below has a single source of truth.
+    private static final String OBJECT_API = 'Ticket__c';
 
     // Hard cap on rows returned to the UI. Keeps the datatable responsive and
     // keeps us well clear of heap/SOQL row limits even on large orgs.
@@ -89,30 +95,55 @@ public with sharing class BulkRecordUpdaterController {
     }
 
     /**
-     * @description Applies a single status value to a set of tickets in bulk.
-     *              Validates the target status against the field's picklist so
-     *              an invalid value can't be written even if the UI is bypassed.
-     * @param ticketIds Ids of the Ticket__c records to update.
-     * @param newStatus The Status__c value to apply.
+     * @description Applies a single value to one field across a set of records
+     *              in bulk. The field is supplied at runtime, so this is not
+     *              tied to any one field. Guards against non-updateable fields
+     *              and (for picklists) invalid values so a bad write can't slip
+     *              through even if the UI is bypassed.
+     * @param recordIds    Ids of the Ticket__c records to update.
+     * @param fieldApiName API name of the field to set (e.g. 'Status__c').
+     * @param value        The value to apply to that field.
      * @return The number of records successfully updated.
      */
     @AuraEnabled
-    public static Integer applyStatus(List<Id> ticketIds, String newStatus) {
-        if (ticketIds == null || ticketIds.isEmpty()) {
+    public static Integer applyFieldUpdate(List<Id> recordIds, String fieldApiName, String value) {
+        if (recordIds == null || recordIds.isEmpty()) {
             throw new AuraHandledException('No records were selected.');
         }
-        if (String.isBlank(newStatus)) {
-            throw new AuraHandledException('A target status is required.');
-        }
-        if (!getStatusValues().contains(newStatus)) {
-            throw new AuraHandledException('Invalid status value: ' + newStatus);
+        if (String.isBlank(fieldApiName)) {
+            throw new AuraHandledException('A target field is required.');
         }
 
-        // Build the update list without an extra SOQL query — we only need the
-        // Id and the field we're changing.
-        List<Ticket__c> toUpdate = new List<Ticket__c>();
-        for (Id ticketId : new Set<Id>(ticketIds)) {
-            toUpdate.add(new Ticket__c(Id = ticketId, Status__c = newStatus));
+        Schema.DescribeFieldResult field = describeField(fieldApiName);
+
+        // Respect field-level security / writability — never update a field the
+        // running user (or the schema) doesn't allow writing.
+        if (!field.isUpdateable()) {
+            throw new AuraHandledException('Field is not updateable: ' + fieldApiName);
+        }
+
+        // For picklist fields, validate the value against the live, active
+        // picklist so an invalid value can't be persisted.
+        if (field.getType() == Schema.DisplayType.Picklist) {
+            if (String.isBlank(value)) {
+                throw new AuraHandledException('A value is required.');
+            }
+            if (!activePicklistValues(field).contains(value)) {
+                throw new AuraHandledException(
+                    'Invalid value "' + value + '" for ' + field.getLabel() + '.'
+                );
+            }
+        }
+
+        // Build the update list dynamically — we only need the Id and the one
+        // field we're changing, so no extra SOQL query.
+        SObjectType type = Schema.getGlobalDescribe().get(OBJECT_API);
+        List<SObject> toUpdate = new List<SObject>();
+        for (Id recordId : new Set<Id>(recordIds)) {
+            SObject record = type.newSObject();
+            record.put('Id', recordId);
+            record.put(fieldApiName, value);
+            toUpdate.add(record);
         }
 
         // Partial-success update so one bad row doesn't sink the whole batch;
@@ -141,30 +172,62 @@ public with sharing class BulkRecordUpdaterController {
     }
 
     /**
-     * @description Returns the active picklist values for Ticket__c.Status__c,
-     *              used to populate the bulk-action dropdown in the UI and to
-     *              validate writes server-side.
+     * @description Returns the object's updateable picklist fields as
+     *              {label, value} entries, used to populate the "field to
+     *              update" selector in the bulk-action bar. Discovered
+     *              dynamically, so adding a new picklist field to the object
+     *              makes it bulk-editable with no Apex change.
      */
     @AuraEnabled(cacheable=true)
-    public static List<String> getStatusValues() {
-        return getPicklistValues(Ticket__c.Status__c);
+    public static List<Map<String, String>> getEditableFields() {
+        List<Map<String, String>> options = new List<Map<String, String>>();
+        SObjectType type = Schema.getGlobalDescribe().get(OBJECT_API);
+        for (Schema.SObjectField sof : type.getDescribe().fields.getMap().values()) {
+            Schema.DescribeFieldResult dfr = sof.getDescribe();
+            if (dfr.getType() == Schema.DisplayType.Picklist && dfr.isUpdateable()) {
+                options.add(new Map<String, String>{
+                    'label' => dfr.getLabel(),
+                    'value' => dfr.getName()
+                });
+            }
+        }
+        return options;
     }
 
     /**
-     * @description Returns the active picklist values for Ticket__c.Priority__c,
-     *              used to populate the priority filter in the UI.
+     * @description Returns the active picklist values for any field on the
+     *              object, used to populate value dropdowns (both the search
+     *              filters and the bulk-action value selector).
+     * @param fieldApiName API name of the picklist field (e.g. 'Status__c').
      */
     @AuraEnabled(cacheable=true)
-    public static List<String> getPriorityValues() {
-        return getPicklistValues(Ticket__c.Priority__c);
+    public static List<String> getFieldValues(String fieldApiName) {
+        if (String.isBlank(fieldApiName)) {
+            return new List<String>();
+        }
+        return activePicklistValues(describeField(fieldApiName));
     }
 
     /**
-     * @description Generic helper: returns active picklist values for a field.
+     * @description Describes a field on OBJECT_API by API name, throwing a
+     *              friendly error if the field doesn't exist.
      */
-    private static List<String> getPicklistValues(Schema.SObjectField field) {
+    private static Schema.DescribeFieldResult describeField(String fieldApiName) {
+        SObjectType type = Schema.getGlobalDescribe().get(OBJECT_API);
+        Map<String, Schema.SObjectField> fields = type.getDescribe().fields.getMap();
+        Schema.SObjectField sof = fields.get(fieldApiName.toLowerCase());
+        if (sof == null) {
+            throw new AuraHandledException('Unknown field: ' + fieldApiName);
+        }
+        return sof.getDescribe();
+    }
+
+    /**
+     * @description Generic helper: active picklist values for a described field.
+     */
+    private static List<String> activePicklistValues(Schema.DescribeFieldResult field) {
         List<String> values = new List<String>();
-        for (Schema.PicklistEntry entry : field.getDescribe().getPicklistValues()) {
+        for (Schema.PicklistEntry entry : field.getPicklistValues()) {
             if (entry.isActive()) {
                 values.add(entry.getValue());
             }

@@ -2,8 +2,10 @@
  * @description Test coverage for BulkRecordUpdaterController.
  *
  * Covers: empty/null filters, each individual filter, combined filters,
- * bulk update happy path, bulk volume (200 records), and the validation
- * guards (empty selection, blank status, invalid status value).
+ * generic bulk update happy paths (Status AND Priority, proving the field is
+ * not hardcoded), bulk volume (200 records), the validation guards (empty
+ * selection, blank field, unknown field, blank/invalid picklist value), and
+ * the field/value metadata helpers.
  */
 @isTest
 private class BulkRecordUpdaterControllerTest {
@@ -24,6 +26,16 @@ private class BulkRecordUpdaterControllerTest {
         insert tickets;
         return tickets;
     }
+
+    private static List<Id> idsOf(List<Ticket__c> tickets) {
+        List<Id> ids = new List<Id>();
+        for (Ticket__c t : tickets) {
+            ids.add(t.Id);
+        }
+        return ids;
+    }
+
+    // ---- search ----
 
     @isTest
     static void searchWithNoFiltersReturnsAll() {
@@ -98,17 +110,16 @@ private class BulkRecordUpdaterControllerTest {
         }
     }
 
+    // ---- generic bulk update ----
+
     @isTest
-    static void applyStatusUpdatesSelectedRecords() {
+    static void applyFieldUpdateUpdatesStatus() {
         List<Ticket__c> tickets = makeTickets(4);
-        List<Id> ids = new List<Id>();
-        for (Ticket__c t : tickets) {
-            ids.add(t.Id);
-        }
+        List<Id> ids = idsOf(tickets);
 
         Test.startTest();
         Integer updated =
-            BulkRecordUpdaterController.applyStatus(ids, 'Closed');
+            BulkRecordUpdaterController.applyFieldUpdate(ids, 'Status__c', 'Closed');
         Test.stopTest();
 
         System.assertEquals(4, updated, 'All selected records should update.');
@@ -119,27 +130,43 @@ private class BulkRecordUpdaterControllerTest {
     }
 
     @isTest
-    static void applyStatusHandlesBulkVolume() {
-        List<Ticket__c> tickets = makeTickets(200);
-        List<Id> ids = new List<Id>();
-        for (Ticket__c t : tickets) {
-            ids.add(t.Id);
-        }
+    static void applyFieldUpdateUpdatesPriority() {
+        // Proves the update target is not hardcoded to Status — a different
+        // picklist field flows through the same generic path.
+        List<Ticket__c> tickets = makeTickets(3);
+        List<Id> ids = idsOf(tickets);
 
         Test.startTest();
         Integer updated =
-            BulkRecordUpdaterController.applyStatus(ids, 'Closed');
+            BulkRecordUpdaterController.applyFieldUpdate(ids, 'Priority__c', 'Medium');
+        Test.stopTest();
+
+        System.assertEquals(3, updated, 'All selected records should update.');
+        for (Ticket__c t : [SELECT Priority__c FROM Ticket__c WHERE Id IN :ids]) {
+            System.assertEquals('Medium', t.Priority__c,
+                'Priority should be updated to Medium.');
+        }
+    }
+
+    @isTest
+    static void applyFieldUpdateHandlesBulkVolume() {
+        List<Ticket__c> tickets = makeTickets(200);
+        List<Id> ids = idsOf(tickets);
+
+        Test.startTest();
+        Integer updated =
+            BulkRecordUpdaterController.applyFieldUpdate(ids, 'Status__c', 'Closed');
         Test.stopTest();
 
         System.assertEquals(200, updated, 'Should bulk-update 200 records.');
     }
 
     @isTest
-    static void applyStatusRejectsEmptySelection() {
+    static void applyFieldUpdateRejectsEmptySelection() {
         Boolean threw = false;
         Test.startTest();
         try {
-            BulkRecordUpdaterController.applyStatus(new List<Id>(), 'Closed');
+            BulkRecordUpdaterController.applyFieldUpdate(new List<Id>(), 'Status__c', 'Closed');
         } catch (AuraHandledException e) {
             threw = true;
         }
@@ -148,43 +175,93 @@ private class BulkRecordUpdaterControllerTest {
     }
 
     @isTest
-    static void applyStatusRejectsBlankStatus() {
+    static void applyFieldUpdateRejectsBlankField() {
         List<Ticket__c> tickets = makeTickets(1);
         Boolean threw = false;
         Test.startTest();
         try {
-            BulkRecordUpdaterController.applyStatus(
-                new List<Id>{ tickets[0].Id }, '');
+            BulkRecordUpdaterController.applyFieldUpdate(idsOf(tickets), '', 'Closed');
         } catch (AuraHandledException e) {
             threw = true;
         }
         Test.stopTest();
-        System.assert(threw, 'Blank status should throw.');
+        System.assert(threw, 'Blank field should throw.');
     }
 
     @isTest
-    static void applyStatusRejectsInvalidValue() {
+    static void applyFieldUpdateRejectsUnknownField() {
         List<Ticket__c> tickets = makeTickets(1);
         Boolean threw = false;
         Test.startTest();
         try {
-            BulkRecordUpdaterController.applyStatus(
-                new List<Id>{ tickets[0].Id }, 'NotARealStatus');
+            BulkRecordUpdaterController.applyFieldUpdate(
+                idsOf(tickets), 'NotAReal__c', 'whatever');
         } catch (AuraHandledException e) {
             threw = true;
         }
         Test.stopTest();
-        System.assert(threw, 'Invalid status value should throw.');
+        System.assert(threw, 'Unknown field should throw.');
     }
 
     @isTest
-    static void picklistHelpersReturnValues() {
+    static void applyFieldUpdateRejectsBlankPicklistValue() {
+        List<Ticket__c> tickets = makeTickets(1);
+        Boolean threw = false;
         Test.startTest();
-        List<String> statuses = BulkRecordUpdaterController.getStatusValues();
-        List<String> priorities = BulkRecordUpdaterController.getPriorityValues();
+        try {
+            BulkRecordUpdaterController.applyFieldUpdate(idsOf(tickets), 'Status__c', '');
+        } catch (AuraHandledException e) {
+            threw = true;
+        }
+        Test.stopTest();
+        System.assert(threw, 'Blank picklist value should throw.');
+    }
+
+    @isTest
+    static void applyFieldUpdateRejectsInvalidPicklistValue() {
+        List<Ticket__c> tickets = makeTickets(1);
+        Boolean threw = false;
+        Test.startTest();
+        try {
+            BulkRecordUpdaterController.applyFieldUpdate(
+                idsOf(tickets), 'Status__c', 'NotARealStatus');
+        } catch (AuraHandledException e) {
+            threw = true;
+        }
+        Test.stopTest();
+        System.assert(threw, 'Invalid picklist value should throw.');
+    }
+
+    // ---- metadata helpers ----
+
+    @isTest
+    static void getEditableFieldsReturnsPicklistFields() {
+        Test.startTest();
+        List<Map<String, String>> fields =
+            BulkRecordUpdaterController.getEditableFields();
         Test.stopTest();
 
-        System.assert(!statuses.isEmpty(), 'Status picklist should not be empty.');
-        System.assert(!priorities.isEmpty(), 'Priority picklist should not be empty.');
+        System.assert(!fields.isEmpty(), 'Should return at least one editable field.');
+        Set<String> apiNames = new Set<String>();
+        for (Map<String, String> f : fields) {
+            apiNames.add(f.get('value'));
+        }
+        System.assert(apiNames.contains('Status__c'),
+            'Status__c should be an editable picklist field.');
+        System.assert(apiNames.contains('Priority__c'),
+            'Priority__c should be an editable picklist field.');
+    }
+
+    @isTest
+    static void getFieldValuesReturnsPicklistEntries() {
+        Test.startTest();
+        List<String> statuses = BulkRecordUpdaterController.getFieldValues('Status__c');
+        List<String> priorities = BulkRecordUpdaterController.getFieldValues('Priority__c');
+        List<String> empty = BulkRecordUpdaterController.getFieldValues('');
+        Test.stopTest();
+
+        System.assert(statuses.contains('New'), 'Status values should include New.');
+        System.assert(priorities.contains('High'), 'Priority values should include High.');
+        System.assert(empty.isEmpty(), 'Blank field name should return an empty list.');
     }
 }
